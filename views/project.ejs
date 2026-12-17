@@ -1,0 +1,100 @@
+<%- include('partials/head', { title: project.name }) %>
+<% const base = '/project/' + project.id; const locked = project.status !== 'offline'; %>
+<div id="project" data-id="<%= project.id %>" data-status="<%= project.status %>">
+  <div class="heading">
+    <h1><%= project.name %></h1>
+    <span class="state <%= project.status %>" id="state"><%= project.status %></span>
+    <form method="post" action="<%= base %>/start"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="primary" <%= locked ? 'disabled' : '' %>>Start</button></form>
+    <form method="post" action="<%= base %>/stop"><input type="hidden" name="_csrf" value="<%= csrf %>"><button <%= project.status === 'online' ? '' : 'disabled' %>>Stop</button></form>
+  </div>
+  <% if (provider === 'disabled') { %><p class="notice error">Code execution is disabled on this server. An administrator must configure an isolated runtime.</p><% } %>
+  <% if (provider === 'process') { %><p class="notice error">Development runtime: code runs directly on the host without isolation.</p><% } %>
+
+  <nav class="tabs" aria-label="Project">
+    <a href="#overview">Overview</a><a href="#files">Files</a><a href="#console">Console and logs</a><a href="#install">Dependencies</a><a href="#settings">Settings</a>
+  </nav>
+
+  <section data-tab="overview">
+    <dl class="facts">
+      <dt>Main file</dt><dd><%= project.main %></dd>
+      <dt>Runtime</dt><dd><%= project.type %></dd>
+      <dt>Disk</dt><dd><span id="used"><%= usedMb.toFixed(2) %></span> of <%= project.maxSpace %> MB
+        <meter id="disk" min="0" max="<%= project.maxSpace %>" value="<%= usedMb %>"></meter></dd>
+      <dt>Memory</dt><dd id="memory">Shown while running</dd>
+      <dt>CPU</dt><dd id="cpu">Shown while running (Docker runtime only)</dd>
+      <dt>Uptime</dt><dd id="uptime">Not running</dd>
+    </dl>
+  </section>
+
+  <section data-tab="files" hidden>
+    <% if (locked) { %><p class="notice">Stop the project to change its files. You can still read them.</p><% } %>
+    <div class="files">
+      <ul class="filelist">
+        <% files.forEach(f => { %>
+          <li data-path="<%= f %>">
+            <button type="button" class="link" data-act="open"><%= f %></button>
+            <% if (f === project.main) { %><span class="tag">main</span>
+            <% } else if (!locked) { %><button type="button" class="quiet" data-act="rename">Rename</button><button type="button" class="quiet danger" data-act="delete">Delete</button><% } %>
+          </li>
+        <% }) %>
+        <% if (!files.length) { %><li class="muted">No files. Upload one below.</li><% } %>
+      </ul>
+      <div class="editor">
+        <div class="row"><strong id="fileName">Select a file to open it</strong><button type="button" class="primary" id="saveBtn" disabled>Save</button></div>
+        <textarea id="editor" aria-label="File content" readonly></textarea>
+      </div>
+    </div>
+    <% if (!locked) { %>
+      <form id="uploadForm" class="row">
+        <input type="file" name="files" multiple required aria-label="Files to upload">
+        <input name="targetPath" placeholder="Folder, e.g. src" aria-label="Target folder">
+        <button>Upload files</button>
+      </form>
+    <% } %>
+  </section>
+
+  <section data-tab="console" hidden>
+    <pre id="output" class="console" tabindex="0"><%= log %></pre>
+    <form id="consoleForm" class="row">
+      <input id="command" maxlength="1000" placeholder="Send input to the running program" autocomplete="off" aria-label="Program input">
+      <button>Send</button>
+    </form>
+    <p><a href="<%= base %>/logs/download">Download log</a></p>
+  </section>
+
+  <section data-tab="install" hidden class="column">
+    <% if (project.type === 'java') { %><p>Package installation is not available for Java. Upload a runnable JAR that includes its dependencies.</p>
+    <% } else { %>
+      <form method="post" action="<%= base %>/install" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label>Packages (leave empty to use <%= project.type === 'python' ? 'requirements.txt' : 'package.json' %>)
+          <input name="packageName" placeholder="<%= project.type === 'python' ? 'requests==2.32.3' : 'express@5' %>"></label>
+        <button class="primary" <%= locked ? 'disabled' : '' %>>Install</button>
+      </form>
+      <p class="muted">Installation output appears in Console and logs.</p>
+    <% } %>
+  </section>
+
+  <section data-tab="settings" hidden class="column">
+    <form method="post" action="<%= base %>/settings" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label>Main file <select name="mainFile"><% files.forEach(f => { %><option <%= f === project.main ? 'selected' : '' %> value="<%= f %>"><%= f %></option><% }) %></select></label>
+      <label>Runtime <select name="type"><% ['nodejs','python','java'].forEach(t => { %><option <%= t === project.type ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+      <label>Disk quota, MB <input type="number" name="maxSpace" min="1" value="<%= project.maxSpace %>"></label>
+      <button class="primary" <%= locked ? 'disabled' : '' %>>Save settings</button>
+    </form>
+    <h2>Delete project</h2>
+    <p>Removes the files and logs. This cannot be undone.</p>
+    <form method="post" action="<%= base %>/delete" data-confirm="Delete <%= project.name %> and all its files?">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="danger" <%= locked ? 'disabled' : '' %>>Delete project</button>
+    </form>
+  </section>
+</div>
+<link rel="stylesheet" href="/vendor/codemirror/lib/codemirror.css">
+<script src="/vendor/codemirror/lib/codemirror.js"></script>
+<% ['javascript/javascript','python/python','xml/xml','css/css','htmlmixed/htmlmixed','clike/clike'].forEach(m => { %><script src="/vendor/codemirror/mode/<%= m %>.js"></script><% }) %>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/public/js/api.js"></script>
+<script src="/public/js/project.js"></script>
+<%- include('partials/foot') %>

@@ -1,29 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Login | DevPanel</title>
-  <link rel="stylesheet" href="/public/css/login.css" />
-</head>
-<body class="auth-page">
-  <div class="auth-container">
-    <h2>Login</h2>
-
-    <% if (error) { %>
-      <div class="auth-error"><%= error %></div>
-    <% } %>
-
-    <form action="/login" method="POST">
-      <label>Username</label>
-      <input type="text" name="username" required>
-
-      <label>Password</label>
-      <input type="password" name="password" required>
-
-      <button type="submit">Login</button>
-    </form>
-
-    <p>Don't have an account? <a href="/register">Register</a></p>
-  </div>
-</body>
-</html>
+<%- include('partials/head', { title: 'Sign in' }) %>
+<section class="narrow">
+  <h1>Sign in</h1>
+  <% if (error) { %><p class="notice error" role="alert"><%= error %></p><% } %>
+  <% if (notice) { %><p class="notice success" role="status"><%= notice %></p><% } %>
+  <form action="/login" method="post" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Username <input name="username" autocomplete="username" required></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="primary">Sign in</button>
+  </form>
+  <p>No account? <a href="/register">Register</a></p>
+</section>
+<%- include('partials/foot') %>

@@ -1,109 +1,71 @@
-# DevPlatform — Self‑Hosted PaaS (Heroku/Railway uslubida)
+# DevPlatform
 
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=java&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue.svg)
+Self-hosted panel for uploading, running and managing Node.js, Python and Java (JAR) applications.
 
-DevPlatform — bu **Heroku/Railway** kabi platformalarning self‑hosted versiyasi: Node.js, Python va Java ilovalarini bir joydan **yaratish, joylash, ishga tushirish, monitoring qilish** va **boshqarish** imkonini beradi. Loyiha kichik jamoalar, startup va ichki infratuzilma uchun PaaS tajribasini tezda joriy etishga mo‘ljallangan.
+## Requirements
+- Node.js 22+
+- Linux
+- Docker (required to run other people's code)
 
----
-
-## 🚀 Imkoniyatlar
-
-- **GitHub repodan import** va loyiha yaratish
-- **Main file** va **stack** tanlash (Node.js / Python / Java)
-- **Start / Stop / Delete** bilan lifecycle boshqaruvi
-- **Real‑time** disk usage va internet tezlik monitoringi
-- **File manager**: ko‘rish, o‘chirish, upload
-- **Onlayn kod editor** (CodeMirror)
-- **Live console logs** va input stream
-- **Admin panel**: foydalanuvchilarni boshqarish (admin qilish, o‘chirish, statistikalar)
-- **Email xabarnomalar** (Brevo SMTP integratsiyasi)
-
----
-
-## 🧩 Texnologiyalar
-
-- Backend: **Node.js** (Express)
-- Real‑time: **Socket.IO**
-- Editor: **CodeMirror**
-- SMTP: **Brevo**
-
----
-
-## ⚙️ O‘rnatish (Local)
-
+## Quick start (local development)
 ```bash
-git clone https://github.com/EthrealcraftX/DevPlatform.git
-cd DevPlatform
-npm install
+npm ci
+npm run user -- create-admin yourname you@example.com
+RUNTIME_PROVIDER=process npm start     # http://127.0.0.1:8000
 ```
+`process` runs project code directly on your machine with **no isolation**. Use it only with code you wrote.
 
-Serverni ishga tushirish:
+## Upgrading from version 1
+1. **Back up `data/`, `logs/` and `uploads/` first.** Version 1 tracked `data/users.json` and logs in git, so switching branches or pulling can delete or conflict with your local copies.
+2. Restore `data/`, `logs/`, `uploads/` after updating.
+3. Run `npm ci && npm run migrate`. Accounts and projects are kept. **All plaintext passwords are removed** because they were public.
+4. Set passwords: `npm run user -- password <username>`.
 
-```bash
-node app.js
-```
+### Exposed credentials
+Version 1 committed passwords and e-mail addresses to a public repository. Removing files in a new commit does not remove them from history.
+- Tell affected users to change that password everywhere they reused it.
+- Change any real SMTP password or token that was ever committed.
+- To purge history, mirror-clone a backup, then use `git filter-repo --invert-paths --path data/users.json --path logs/`, force-push, and ask GitHub Support to drop cached views. Forks and existing clones keep the old data. Do this deliberately; this upgrade does not rewrite history.
 
----
+## Configuration
+All settings are environment variables; see `.env.example`. Other limits: `MAX_UPLOAD_MB` (100), `MAX_UPLOAD_FILES` (2000), `MAX_PROJECT_MB` (2000), `MAX_PROJECTS_PER_USER` (10), `MAX_EDITOR_KB` (1024), `MAX_LOG_KB` (2048), `INSTALL_TIMEOUT_SEC` (300).
 
-## 🔐 Login va Admin
+## Runtime providers
+| Value | Behaviour |
+|---|---|
+| `disabled` (default) | Files can be managed; nothing executes. |
+| `docker` | One container per run or install: non-root, all capabilities dropped, read-only root filesystem, memory, CPU and process limits, no network while running. |
+| `process` | Host child process. Development only; refused when `NODE_ENV=production`. |
 
-Ro‘yxatdan o‘tgan foydalanuvchilar ichidan admin orqali ruxsat beriladi.
+Docker notes:
+- Pull images first: `node:22-slim`, `python:3.12-slim`, `eclipse-temurin:21-jre`.
+- Project files must be writable by `DOCKER_USER`. It defaults to the platform's own non-root user.
+- Access to the Docker daemon is root-equivalent. Run the panel on a dedicated host or VM, or use rootless Docker.
+- With the default `DOCKER_NETWORK=none`, web servers and bots cannot reach the network. Changing it lets project code reach whatever that network reaches, so create a dedicated network and firewall it first. The panel does not publish ports or route traffic to projects.
 
-**Admin yo‘llari:**
+## Deployment
+Run one instance, as an unprivileged user, behind an HTTPS reverse proxy that forwards WebSockets and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Set `NODE_ENV=production`, `SESSION_SECRET`, `TRUST_PROXY=1`, `BASE_URL`.
 
-```
-/admin
-/admin/users
-/admin/stats
-```
+## Layout
+`src/app.js` wiring · `src/web/` HTTP routes · `src/sockets.js` live console and stats · `src/runtime.js` execution · `src/safeFs.js` path checks · `src/store.js` JSON storage · `views/`, `public/` interface.
 
-**Foydalanuvchi yo‘llari:**
+Storage is JSON with atomic writes. It suits one instance with a modest number of users; move to a database before running several instances.
 
-```
-/home
-/login
-/register
-```
+## Backup and recovery
+Stop the service, archive `data/`, `uploads/` and `logs/`, and start it again. Restore by unpacking them into the same directory. `data/` holds password hashes and e-mail addresses, so protect the backups.
 
----
+## Tests
+`npm test`. The Java test is skipped without a JDK. The Docker test checks command arguments with a stand-in binary; it does not prove isolation on your host.
 
-## 📁 Foydalanish bosqichlari
+## Troubleshooting
+- *Code execution is disabled*: set `RUNTIME_PROVIDER`.
+- *Sign-in loops on plain HTTP*: production cookies require HTTPS.
+- *Your form expired*: reload the page.
+- *Cannot sign in after upgrading*: set a new password with `npm run user -- password <username>`.
 
-1. Ro‘yxatdan o‘ting va admin tasdiqlashini kuting.
-2. **Create Project** bo‘limiga o‘ting.
-3. GitHub repozitoriyasini import qiling.
-4. Stack va main faylni tanlang (Node.js/Python/Java).
-5. **Create Project** tugmasini bosing.
-6. Loyiha holatini boshqaring: **Start/Stop**, loglarni ko‘ring, fayllarni tahrirlang.
-
----
-
-## ⚠️ Eslatmalar
-
-- Platforma **faol ishlab chiqilmoqda** — ba’zi funksiyalar ustida ish davom etmoqda.
-- Java `.jar` qo‘llab‑quvvatlashi **asosiy** ko‘rinishda.
-- SMTP sozlamalari Brevo uchun sinovdan o‘tgan ( `services/emailService.js` ).
-- Upload qilingan fayllar `uploads/` ichida saqlanadi.
-
----
-
-## 🛡 License
-
-MIT License — erkin foydalanish va moslashtirish mumkin.
-
----
-
-## 👨‍💻 Muallif
-
-Developed by **EthrealCraftX**  
-Telegram: @ethrealcraft  
-GitHub: https://github.com/EthrealcraftX
-
----
-
-## ⭐ Hissa qo‘shish
-
-Taklif va PR’lar xush kelibsiz. Agar loyiha foydali bo‘lsa, iltimos ⭐ bosing.
+## Known limitations
+- Disk quota is checked every 5 seconds and before writes. It is not a hard filesystem limit; use filesystem quotas for untrusted users.
+- Dependency installs run package code with network access inside the install container.
+- Running state is in memory: projects stop when the panel stops and are not restarted automatically.
+- No password reset by e-mail, no two-factor authentication, no audit log.
+- Rate limits are in memory and reset on restart.

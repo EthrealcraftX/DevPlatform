@@ -1,0 +1,12 @@
+<%- include('partials/head', { title: 'Account' }) %>
+<section class="narrow">
+  <h1>Change password</h1>
+  <form action="/account/password" method="post" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Confirm new password <input type="password" name="confirmPassword" autocomplete="new-password" minlength="10" required></label>
+    <button class="primary">Change password</button>
+  </form>
+</section>
+<%- include('partials/foot') %>
