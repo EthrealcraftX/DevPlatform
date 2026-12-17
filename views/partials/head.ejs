@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= csrf %>">
+  <title><%= title %> · DevPlatform</title>
+  <link rel="stylesheet" href="/public/css/app.css">
+  <script src="/public/js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/">DevPlatform</a>
+  <nav aria-label="Main">
+    <% if (user) { %>
+      <a href="/">Projects</a>
+      <a href="/create">New project</a>
+      <% if (user.isAdmin) { %><a href="/admin">Admin</a><% } %>
+      <a href="/account"><%= user.username %></a>
+      <form action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="quiet">Sign out</button></form>
+    <% } %>
+    <button type="button" class="quiet" id="themeToggle">Theme</button>
+  </nav>
+</header>
+<% if (toast) { %><div class="toast <%= toast.type %>" role="status"><%= toast.message %></div><% } %>
+<main id="content">

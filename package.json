@@ -1,41 +1,32 @@
 {
-  "name": "multimax-panel",
-  "version": "1.0.0",
-  "description": "Multi-language project hosting panel for Node.js, Python and Java apps with web-based dashboard",
+  "name": "devplatform",
+  "version": "2.0.0",
+  "description": "Self-hosted PaaS for running Node.js, Python and Java applications",
   "main": "app.js",
+  "license": "MIT",
+  "author": "EthrealCraftX",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon app.js"
+    "dev": "node --watch app.js",
+    "user": "node scripts/user.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
-  "keywords": [
-    "nodejs",
-    "python",
-    "java",
-    "project-manager",
-    "dashboard",
-    "host",
-    "multi-language",
-    "panel"
-  ],
-  "author": "EthrealCraftX",
-  "license": "MIT",
   "dependencies": {
-    "body-parser": "*",
-    "chart.js": "*",
-    "codemirror": "*",
-    "ejs": "*",
-    "express": "*",
-    "express-fileupload": "*",
-    "express-session": "*",
-    "fs-extra": "*",
-    "method-override": "*",
-    "mime-types": "*",
-    "nodemailer": "*",
-    "node-fetch": "*",
-    "socket.io": "*",
-    "unzipper": "*"
+    "chart.js": "4.4.9",
+    "codemirror": "5.65.21",
+    "ejs": "3.1.10",
+    "express": "5.1.0",
+    "express-fileupload": "1.5.1",
+    "express-session": "1.19.0",
+    "nodemailer": "10.6.3",
+    "socket.io": "4.8.1",
+    "unzipper": "0.12.5"
   },
   "devDependencies": {
-    "nodemon": "*"
+    "socket.io-client": "4.8.1"
   }
 }

@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/
+logs/
+uploads/
+*.log
+*.bak

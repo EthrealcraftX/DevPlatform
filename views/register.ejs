@@ -1,40 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Register | DevPanel</title>
-  <link rel="stylesheet" href="/public/css/register.css" />
-</head>
-<body class="auth-page">
-  <div class="auth-container">
-    <h2>Create Account</h2>
-
-    <% if (error) { %>
-      <div class="auth-error"><%= error %></div>
-    <% } %>
-
-    <form action="/register" method="POST">
-      <label>Username</label>
-      <input type="text" name="username" required>
-
-      <label>Email Address</label>
-      <input type="email" name="email" required>
-
-      <label>Password</label>
-      <input type="password" name="password" required>
-
-      <label>Confirm Password</label>
-      <input type="password" name="confirmPassword" required>
-
-      <button type="submit">Create Account</button>
-    </form>
-
-    <p class="auth-note">
-      Your registration is pending admin approval.  
-      You will receive an email once you're approved.
-    </p>
-
-    <p>Already have an account? <a href="/login">Login</a></p>
-  </div>
-</body>
-</html>
+<%- include('partials/head', { title: 'Register' }) %>
+<section class="narrow">
+  <h1>Create account</h1>
+  <% if (error) { %><p class="notice error" role="alert"><%= error %></p><% } %>
+  <form action="/register" method="post" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Username <input name="username" autocomplete="username" pattern="[A-Za-z0-9_.\-]{3,32}" required></label>
+    <label>Email <input type="email" name="email" autocomplete="email" required></label>
+    <label>Password (10+ characters) <input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Confirm password <input type="password" name="confirmPassword" autocomplete="new-password" minlength="10" required></label>
+    <button class="primary">Create account</button>
+  </form>
+  <p class="muted">An administrator approves new accounts. <a href="/login">Sign in</a></p>
+</section>
+<%- include('partials/foot') %>

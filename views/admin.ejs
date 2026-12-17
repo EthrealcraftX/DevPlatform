@@ -1,0 +1,34 @@
+<%- include('partials/head', { title: 'Admin' }) %>
+<h1>Admin</h1>
+<h2>Accounts</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Username</th><th>Email</th><th>Status</th><th>Role</th><th>Projects</th><th>Actions</th></tr></thead>
+  <tbody>
+  <% users.forEach(u => { %>
+    <tr>
+      <td><%= u.username %></td><td><%= u.email || '' %></td>
+      <td><%= u.status %><% if (u.needsPassword) { %> (password reset needed)<% } %></td>
+      <td><%= u.isAdmin ? 'Admin' : 'User' %></td><td><%= u.projects %></td>
+      <td class="row">
+        <% const actions = u.status === 'pending' ? [['approve','Approve'],['reject','Reject']] : u.id === user.id ? [] : [['toggle-admin', u.isAdmin ? 'Remove admin' : 'Make admin']]; %>
+        <% actions.forEach(([a, label]) => { %>
+          <form method="post" action="/admin/users/<%= u.id %>/<%= a %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button><%= label %></button></form>
+        <% }) %>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table></div>
+<h2>Server</h2>
+<dl class="facts">
+  <dt>Runtime provider</dt><dd><%= provider %></dd>
+  <dt>Load (1 min)</dt><dd><%= host.load %> on <%= host.cpus %> CPUs</dd>
+  <dt>Memory in use</dt><dd><%= host.usedGb %> of <%= host.totalGb %> GB</dd>
+  <% Object.entries(tools).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
+</dl>
+<h2>Disk use by project</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Project</th><th>State</th><th>Size, MB</th></tr></thead>
+  <tbody><% sizes.forEach(s => { %><tr><td><%= s.name %></td><td><%= s.status %></td><td><%= s.mb.toFixed(2) %></td></tr><% }) %></tbody>
+</table></div>
+<%- include('partials/foot') %>

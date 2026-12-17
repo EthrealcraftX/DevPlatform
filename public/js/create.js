@@ -1,180 +1,81 @@
-const dropZone = document.getElementById('dropZone');
-const fileInput = document.getElementById('fileInput');
-const fileList = document.getElementById('fileList');
-const mainFileSelect = document.getElementById('mainFile');
-const projectNameInput = document.getElementById('projectName');
-const projectTypeSelect = document.getElementById('projectType');
-const maxSpaceInput = document.getElementById('maxSpace');
-const githubInput = document.getElementById('githubUrl');
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let draftId = null;
+  let working = false;
 
-const chooseBtn = document.getElementById('chooseBtn');
-const uploadBtn = document.getElementById('uploadBtn');
-const githubBtn = document.getElementById('installGithubBtn');
-const cancelBtn = document.getElementById('cancelBtn');
-const nextBtn = document.getElementById('nextBtn');
-
-let uploadedFiles = [];
-let uploadedFolderId = null;
-
-// === Render uploaded files to UI
-function refreshFileList() {
-  fileList.innerHTML = '';
-  mainFileSelect.innerHTML = '<option value="">-- Select --</option>';
-
-  uploadedFiles.forEach((file, index) => {
-    const item = document.createElement('div');
-    item.className = 'file-item';
-
-    const name = document.createElement('span');
-    name.textContent = file.webkitRelativePath || file.name;
-
-    const remove = document.createElement('button');
-    remove.textContent = 'X';
-    remove.onclick = () => {
-      uploadedFiles.splice(index, 1);
-      refreshFileList();
-    };
-
-    item.appendChild(name);
-    item.appendChild(remove);
-    fileList.appendChild(item);
-
-    // Main fayl select ga qo‘sh
-    mainFileSelect.innerHTML += `<option value="${file.webkitRelativePath || file.name}">${file.webkitRelativePath || file.name}</option>`;
-  });
-
-  // Aktivlashtirish
-  nextBtn.disabled = !(uploadedFiles.length && uploadedFolderId);
-}
-
-// === Drag & Drop Events ===
-dropZone.addEventListener('dragover', e => {
-  e.preventDefault();
-  dropZone.classList.add('dragover');
-});
-dropZone.addEventListener('dragleave', () => {
-  dropZone.classList.remove('dragover');
-});
-dropZone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropZone.classList.remove('dragover');
-  for (const f of e.dataTransfer.files) {
-    if (!uploadedFiles.find(file => file.webkitRelativePath === f.webkitRelativePath && file.name === f.name)) {
-      uploadedFiles.push(f);
+  function show(files) {
+    $('fileList').replaceChildren(...files.slice(0, 300).map((f) => Object.assign(document.createElement('li'), { textContent: f })));
+    $('main').replaceChildren(...files.map((f) => new Option(f, f)));
+    const guess = files.find((f) => /^(index|app|main|server|bot)\.(js|py)$|\.jar$/.test(f));
+    if (guess) {
+      $('main').value = guess;
+      $('type').value = guess.endsWith('.py') ? 'python' : guess.endsWith('.jar') ? 'java' : 'nodejs';
     }
+    $('main').disabled = false;
   }
-  refreshFileList();
-});
 
-// === Choose Folder Click
-chooseBtn.addEventListener('click', () => {
-  fileInput.click();
-});
-
-// === File Input Change
-fileInput.addEventListener('change', e => {
-  for (const f of e.target.files) {
-    if (!uploadedFiles.find(file => file.webkitRelativePath === f.webkitRelativePath && file.name === f.name)) {
-      uploadedFiles.push(f);
+  async function importCode(label, request) {
+    if (working) return;
+    working = true;
+    $('createBtn').disabled = true;
+    $('status').textContent = label;
+    try {
+      const data = await request();
+      draftId = data.id;
+      show(data.files);
+      $('status').textContent = `${data.files.length} file(s) ready.`;
+    } catch (err) {
+      draftId = null; // the server discards earlier drafts when a new import starts
+      show([]);
+      $('status').textContent = err.message;
     }
+    working = false;
+    $('createBtn').disabled = !draftId;
   }
-  refreshFileList();
-});
 
-// === Upload Files to Server
-uploadBtn.addEventListener('click', async () => {
-  if (!uploadedFiles.length) return alert('Please select files or folder first.');
+  function upload(files) {
+    if (!files.length) return;
+    const form = new FormData();
+    for (const file of files) {
+      // A chosen folder is imported without its own top-level name.
+      const rel = file.webkitRelativePath ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
+      if (/(^|\/)(node_modules|\.git)\//.test(rel)) continue;
+      form.append('files', file, rel);
+    }
+    importCode('Uploading…', () => api('/create/upload', { method: 'POST', form }));
+  }
 
-  const formData = new FormData();
-  uploadedFiles.forEach(file => {
-    formData.append('files', file, file.webkitRelativePath || file.name);
+  for (const id of ['fileInput', 'folderInput']) {
+    $(id).addEventListener('change', (e) => { upload([...e.target.files]); e.target.value = ''; });
+  }
+  const zone = $('dropZone');
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    if ([...e.dataTransfer.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) {
+      $('status').textContent = 'Use “Choose folder” for folders.';
+      return;
+    }
+    upload([...e.dataTransfer.files]);
   });
 
-  const res = await fetch('/create/upload', {
-    method: 'POST',
-    body: formData
+  $('githubBtn').addEventListener('click', () => importCode('Downloading from GitHub…', () => api('/create/github', { method: 'POST', json: { url: $('githubUrl').value } })));
+
+  $('createBtn').addEventListener('click', async () => {
+    $('createBtn').disabled = true;
+    try {
+      const data = await api('/create/finish', { method: 'POST', json: { id: draftId, name: $('name').value, type: $('type').value, main: $('main').value, maxSpace: Number($('maxSpace').value) } });
+      location.href = `/project/${data.id}`;
+    } catch (err) {
+      $('status').textContent = err.message;
+      $('createBtn').disabled = false;
+    }
   });
 
-  const data = await res.json();
-  if (data.success) {
-    uploadedFolderId = data.id;
-    alert('Uploaded successfully!');
-    nextBtn.disabled = false;
-  } else {
-    alert('Upload failed!');
-  }
-});
-
-// === GitHub Install
-githubBtn.addEventListener('click', async () => {
-  const url = githubInput.value.trim();
-  if (!url) return alert('Enter GitHub repo URL');
-
-  const res = await fetch('/create/github', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url })
+  $('cancelBtn').addEventListener('click', async () => {
+    try { if (draftId) await api(`/create/${draftId}/cancel`, { method: 'DELETE' }); } catch {}
+    location.href = '/';
   });
-
-  const data = await res.json();
-  if (data.success) {
-    uploadedFolderId = data.id;
-    uploadedFiles = data.files.map(name => ({ name }));
-    refreshFileList();
-    alert('GitHub repo installed!');
-  } else {
-    alert(data.message || 'GitHub install failed.');
-  }
-});
-
-// === Cancel Upload
-cancelBtn.addEventListener('click', async () => {
-  if (!uploadedFolderId) return window.location.href = '/home';
-
-  const res = await fetch(`/create/${uploadedFolderId}/cancel`, { method: 'DELETE' });
-  if (res.ok) {
-    alert('Canceled successfully');
-    window.location.href = '/home';
-  } else {
-    alert('Cancel failed');
-  }
-});
-
-// === Create Final Project
-nextBtn.addEventListener('click', async () => {
-  const name = projectNameInput.value.trim();
-  const type = projectTypeSelect.value;
-  const main = mainFileSelect.value;
-  const maxSpace = Number(maxSpaceInput.value);
-
-  if (!name || !type || !main || !uploadedFolderId) {
-    return alert('Please fill all fields and upload files.');
-  }
-
-  const res = await fetch('/create/finish', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: uploadedFolderId, name, type, main, maxSpace })
-  });
-
-  const data = await res.json();
-  if (data.success) {
-    alert('Project created!');
-    window.location.href = '/home';
-  } else {
-    alert(data.message || 'Creation failed.');
-  }
-});
-
-// ... boshqa event listenerlar yoki funksiyalar
-
-// === DOM tayyor bo‘lganda elementlarni bloklash ===
-window.addEventListener('DOMContentLoaded', () => {
-  const uploadBtn = document.getElementById('uploadBtn');
-  const chooseBtn = document.getElementById('chooseBtn');
-  const dropZone = document.getElementById('dropZone');
-
-  if (uploadBtn) uploadBtn.disabled = true;
-  if (chooseBtn) chooseBtn.disabled = true;
-  if (dropZone) dropZone.style.pointerEvents = 'none';
-});
+})();
